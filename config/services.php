@@ -46,6 +46,17 @@ return [
         'versao' => env('WHATSAPP_API_VERSION', 'v24.0'),
     ],
 
+    'chatwoot' => [
+        // Chatwoot: envia as mensagens de WhatsApp das automações (o Chatwoot repassa para a API oficial da Meta).
+        // Token em: Chatwoot > Configurações do perfil > Token de acesso.
+        // IDs da conta e da caixa de entrada (Inbox do WhatsApp) aparecem na URL do Chatwoot:
+        // .../app/accounts/{CHATWOOT_ACCOUNT_ID}/settings/inboxes/{CHATWOOT_INBOX_ID}
+        'url' => env('CHATWOOT_URL'),
+        'token' => env('CHATWOOT_API_TOKEN'),
+        'account_id' => env('CHATWOOT_ACCOUNT_ID'),
+        'inbox_id' => env('CHATWOOT_INBOX_ID'),
+    ],
+
     'sendgrid' => [
         // API do SendGrid (Twilio), usada para enviar os e-mails das automações.
         // Chave em: SendGrid > Settings > API Keys (permissão "Mail Send").

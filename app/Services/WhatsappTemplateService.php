@@ -24,7 +24,7 @@ class WhatsappTemplateService
     /**
      * Templates aprovados da conta, indexados pelo nome do template.
      *
-     * Cada template tem: nome, categoria, categoria_classe, idioma, qualidade,
+     * Cada template tem: nome, categoria, categoria_meta, categoria_classe, idioma, qualidade,
      * id, corpo (texto com {{1}}, {{2}}…) e total_variaveis.
      * Se a Meta não responder, devolve lista vazia (e registra o erro no log).
      *
@@ -106,6 +106,8 @@ class WhatsappTemplateService
                 'AUTHENTICATION' => 'Autenticação',
                 default => 'Utilidade',
             },
+            // Categoria como a Meta escreve (ex.: "UTILITY"): o Chatwoot pede assim no envio.
+            'categoria_meta' => $templateDaMeta['category'] ?? 'UTILITY',
             'categoria_classe' => ($templateDaMeta['category'] ?? null) === 'MARKETING' ? 'mkt' : 'util',
             'idioma' => $templateDaMeta['language'] ?? '',
             'qualidade' => match ($templateDaMeta['quality_score']['score'] ?? null) {

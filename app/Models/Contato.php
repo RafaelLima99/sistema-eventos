@@ -65,6 +65,30 @@ class Contato extends Model
     }
 
     /**
+     * Telefone no formato internacional, usado no WhatsApp: "(11) 98765-4321" => "+5511987654321".
+     * Sem o 55 na frente, o número é considerado do Brasil e o 55 é colocado.
+     *
+     * @return string|null null se não tiver telefone ou se o número for inválido
+     */
+    public function telefoneNoFormatoInternacional(): ?string
+    {
+        // Só os números: "(11) 98765-4321" => "11987654321".
+        $numeros = preg_replace('/\D/', '', (string) $this->telefone);
+
+        // DDD + número (10 ou 11 dígitos): coloca o 55 do Brasil.
+        if (strlen($numeros) === 10 || strlen($numeros) === 11) {
+            return '+55'.$numeros;
+        }
+
+        // Já veio com o 55: 55 + DDD + número (12 ou 13 dígitos).
+        if (str_starts_with($numeros, '55') && (strlen($numeros) === 12 || strlen($numeros) === 13)) {
+            return '+'.$numeros;
+        }
+
+        return null;
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>

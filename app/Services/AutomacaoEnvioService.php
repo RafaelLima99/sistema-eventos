@@ -9,6 +9,7 @@ use App\Enums\StatusIngresso;
 use App\Enums\StatusPresenca;
 use App\Enums\TipoGatilho;
 use App\Jobs\EnviarEmailDaAutomacao;
+use App\Jobs\EnviarWhatsappDaAutomacao;
 use App\Models\Automacao;
 use App\Models\Inscrito;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * - Agendadas (ex.: 15 min após a inscrição): enviadas pelo agendador (routes/console.php), que roda a cada minuto.
  *
  * Quem já recebeu cada automação fica registrado na tabela automacao_envios, para não receber de novo.
- * E-mail já é enviado. WhatsApp ainda falta implementar (ver TODO em colocarNaFila()).
+ * E-mail sai pelo SendGrid (EnviarEmailDaAutomacao) e WhatsApp pelo Chatwoot (EnviarWhatsappDaAutomacao).
  */
 class AutomacaoEnvioService
 {
@@ -194,18 +195,15 @@ class AutomacaoEnvioService
         }
 
         if ($automacao->canal === CanalMensagem::Whatsapp) {
-            // TODO WhatsApp: falta implementar o envio. Passos:
-            // 1. Criar o WhatsappService com um método enviarTemplate(), que chama a API da Meta:
-            //    POST https://graph.facebook.com/{versao}/{WHATSAPP_PHONE_NUMBER_ID}/messages
-            //    (nova variável no .env: WHATSAPP_PHONE_NUMBER_ID, o ID do número que envia).
-            //    Enviar: telefone no formato 55 + DDD + número, nome e idioma do template
-            //    (buscarAprovadoPorNome() do WhatsappTemplateService traz o idioma) e os valores das variáveis.
-            // 2. Montar os valores das variáveis: $automacao->whatsappMensagem->variaveis_template diz
-            //    qual campo do sistema vai em cada {{n}} (ex.: 1 => 'nome_inscrito'); trocar pelo dado do inscrito.
-            // 3. Criar o job EnviarWhatsappDaAutomacao (igual ao EnviarEmailDaAutomacao) e descomentar:
-            // $this->registrarEnvio($automacao, $inscrito);
-            // EnviarWhatsappDaAutomacao::dispatch($automacao, $inscrito);
-            // O resto já está pronto: os envios imediatos e o agendador já trazem as automações de WhatsApp até aqui.
+            // Sem telefone válido não há para onde enviar: não registra, e o inscrito fica de fora.
+            if (! $inscrito->contato->telefoneNoFormatoInternacional()) {
+                return;
+            }
+
+            // Registra antes de enviar: na próxima rodada do agendador, este inscrito já não aparece.
+            $this->registrarEnvio($automacao, $inscrito);
+
+            EnviarWhatsappDaAutomacao::dispatch($automacao, $inscrito);
         }
     }
 }

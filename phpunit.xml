@@ -35,5 +35,9 @@
         <env name="WHATSAPP_TOKEN" value="token-de-teste"/>
         <env name="WHATSAPP_BUSINESS_ACCOUNT_ID" value="123456"/>
         <env name="SENDGRID_API_KEY" value="chave-de-teste"/>
+        <env name="CHATWOOT_URL" value="https://chatwoot.test"/>
+        <env name="CHATWOOT_API_TOKEN" value="token-chatwoot"/>
+        <env name="CHATWOOT_ACCOUNT_ID" value="1"/>
+        <env name="CHATWOOT_INBOX_ID" value="7"/>
     </php>
 </phpunit>
