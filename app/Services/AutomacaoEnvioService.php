@@ -9,6 +9,7 @@ use App\Enums\StatusIngresso;
 use App\Enums\StatusPresenca;
 use App\Enums\TipoGatilho;
 use App\Jobs\EnviarEmailDaAutomacao;
+use App\Jobs\EnviarWhatsappDaAutomacao;
 use App\Models\Automacao;
 use App\Models\Inscrito;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * - Agendadas (ex.: 15 min após a inscrição): enviadas pelo agendador (routes/console.php), que roda a cada minuto.
  *
  * Quem já recebeu cada automação fica registrado na tabela automacao_envios, para não receber de novo.
- * E-mail já é enviado. WhatsApp ainda falta implementar (ver TODO em colocarNaFila()).
+ * E-mail sai pelo SendGrid (EnviarEmailDaAutomacao) e WhatsApp pelo Chatwoot (EnviarWhatsappDaAutomacao).
  */
 class AutomacaoEnvioService
 {
@@ -99,15 +100,14 @@ class AutomacaoEnvioService
         // Ex.: agora 10:30, automação de 15 min => até 10:15. Quem entrou às 10:10 recebe; às 10:20, ainda não, pois não se passaram 15 min da inscrição (ou do pagamento).
         $ate = now()->subMinutes($automacao->minutos_disparo);
 
-        // A partir de: o mais recente entre 24h antes do "até" e a criação da automação.
-        // - Não envia com mais de 24h de atraso (ver HORAS_DE_TOLERANCIA).
-        // - Não envia para quem entrou antes de a automação existir: numa automação nova, a tabela
-        //   automacao_envios está vazia e não barraria os inscritos antigos.
+        // A partir de: 24h antes do "até". Não envia com mais de 24h de atraso (ver HORAS_DE_TOLERANCIA).
+        // Vale também para quem se inscreveu antes de a automação ser criada: uma automação nova num evento
+        // em andamento alcança quem completou o tempo nas últimas 24h.
         //
         // Por que uma janela e não só o horário exato (10:15): se o agendador parar alguns minutos (deploy, reinício),
         // quem completou o tempo nesse intervalo recebe na próxima rodada. A janela não repete envios porque a
         // consulta abaixo só traz quem ainda não recebeu (tabela automacao_envios).
-        $aPartirDe = max($ate->copy()->subHours(self::HORAS_DE_TOLERANCIA), $automacao->created_at);
+        $aPartirDe = $ate->copy()->subHours(self::HORAS_DE_TOLERANCIA);
 
         // Inscritos que já receberam esta automação (tabela automacao_envios).
         // Não é executada aqui: vira uma subconsulta dentro do whereNotIn abaixo.
@@ -194,18 +194,15 @@ class AutomacaoEnvioService
         }
 
         if ($automacao->canal === CanalMensagem::Whatsapp) {
-            // TODO WhatsApp: falta implementar o envio. Passos:
-            // 1. Criar o WhatsappService com um método enviarTemplate(), que chama a API da Meta:
-            //    POST https://graph.facebook.com/{versao}/{WHATSAPP_PHONE_NUMBER_ID}/messages
-            //    (nova variável no .env: WHATSAPP_PHONE_NUMBER_ID, o ID do número que envia).
-            //    Enviar: telefone no formato 55 + DDD + número, nome e idioma do template
-            //    (buscarAprovadoPorNome() do WhatsappTemplateService traz o idioma) e os valores das variáveis.
-            // 2. Montar os valores das variáveis: $automacao->whatsappMensagem->variaveis_template diz
-            //    qual campo do sistema vai em cada {{n}} (ex.: 1 => 'nome_inscrito'); trocar pelo dado do inscrito.
-            // 3. Criar o job EnviarWhatsappDaAutomacao (igual ao EnviarEmailDaAutomacao) e descomentar:
-            // $this->registrarEnvio($automacao, $inscrito);
-            // EnviarWhatsappDaAutomacao::dispatch($automacao, $inscrito);
-            // O resto já está pronto: os envios imediatos e o agendador já trazem as automações de WhatsApp até aqui.
+            // Sem telefone válido não há para onde enviar: não registra, e o inscrito fica de fora.
+            if (! $inscrito->contato->telefoneNoFormatoInternacional()) {
+                return;
+            }
+
+            // Registra antes de enviar: na próxima rodada do agendador, este inscrito já não aparece.
+            $this->registrarEnvio($automacao, $inscrito);
+
+            EnviarWhatsappDaAutomacao::dispatch($automacao, $inscrito);
         }
     }
 }

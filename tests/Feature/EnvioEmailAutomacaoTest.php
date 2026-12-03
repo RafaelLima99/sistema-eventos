@@ -94,7 +94,7 @@ test('envia o e-mail pela fila, fora do webhook', function () {
     Queue::assertPushed(EnviarEmailDaAutomacao::class, fn (EnviarEmailDaAutomacao $job) => $job->automacao->is($automacao) && $job->inscrito->is($inscrito));
 });
 
-test('não envia nada quando a automação não é imediata, ativa e do evento (ou é de WhatsApp, ainda não implementado)', function (Closure $criarAutomacao) {
+test('não envia nada quando a automação não é imediata, ativa e do evento', function (Closure $criarAutomacao) {
     fingirSendgrid();
 
     $inscrito = Inscrito::factory()->create();
@@ -106,7 +106,6 @@ test('não envia nada quando a automação não é imediata, ativa e do evento (
 })->with([
     'com tempo (2h após a inscrição)' => [fn (Evento $evento) => criarAutomacaoDeEmailImediata($evento, ['minutos_disparo' => 120])],
     'inativa' => [fn (Evento $evento) => Automacao::factory()->email()->inativo()->create(['evento_id' => $evento->id, 'minutos_disparo' => 0, 'filtro' => FiltroPublico::SemFiltro])],
-    'de WhatsApp' => [fn (Evento $evento) => Automacao::factory()->create(['evento_id' => $evento->id, 'minutos_disparo' => 0, 'filtro' => FiltroPublico::SemFiltro])],
     'de outro evento' => [fn (Evento $evento) => criarAutomacaoDeEmailImediata(Evento::factory()->create())],
 ]);
 
@@ -318,20 +317,19 @@ test('não envia o lembrete de não pagantes para quem pagou antes do horário',
     Http::assertNothingSent();
 });
 
-test('não envia para quem se inscreveu antes de a automação existir', function () {
+test('envia também para quem se inscreveu antes de a automação existir', function () {
     fingirSendgrid();
     $this->freezeTime();
 
     $evento = Evento::factory()->create();
     Inscrito::factory()->create(['evento_id' => $evento->id]);
 
-    $this->travel(1)->minutes();
+    // A automação de 15 min é criada 20 min depois da inscrição: o tempo já passou, envia na próxima rodada.
+    $this->travel(20)->minutes();
     criarAutomacaoDeEmailAgendada($evento, 15);
-
-    $this->travel(15)->minutes();
     rodarAgendador();
 
-    Http::assertNothingSent();
+    Http::assertSentCount(1);
 });
 
 test('não envia com mais de 24h de atraso', function () {
@@ -350,7 +348,7 @@ test('não envia com mais de 24h de atraso', function () {
     Http::assertNothingSent();
 });
 
-test('o agendador não envia automações imediatas, inativas nem de WhatsApp (ainda não implementado)', function (Closure $criarAutomacao) {
+test('o agendador não envia automações imediatas nem inativas', function (Closure $criarAutomacao) {
     fingirSendgrid();
     $this->freezeTime();
 
@@ -365,7 +363,6 @@ test('o agendador não envia automações imediatas, inativas nem de WhatsApp (a
 })->with([
     'imediata (0 min, enviada pelo webhook)' => [fn (Evento $evento) => criarAutomacaoDeEmailAgendada($evento, 0)],
     'inativa' => [fn (Evento $evento) => criarAutomacaoDeEmailAgendada($evento, 15, ['status' => StatusAutomacao::Inativo])],
-    'de WhatsApp' => [fn (Evento $evento) => Automacao::factory()->create(['evento_id' => $evento->id, 'minutos_disparo' => 15, 'filtro' => FiltroPublico::NaoPagantes])],
 ]);
 
 /*
