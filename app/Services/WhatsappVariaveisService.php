@@ -18,9 +18,10 @@ class WhatsappVariaveisService
      *
      * Ex.: [1 => 'nome_inscrito', 2 => 'nome_evento'] => [1 => 'Ana Silva', 2 => 'Summit de Marketing'].
      *
+     * @param  int  $totalDeVariaveis  quantas variáveis o template tem na Meta: a Meta recusa o envio se a quantidade for diferente
      * @return array<int, string>
      */
-    public function preencher(WhatsappMensagem $mensagem, Inscrito $inscrito): array
+    public function preencher(WhatsappMensagem $mensagem, Inscrito $inscrito, int $totalDeVariaveis): array
     {
         $evento = $inscrito->evento;
 
@@ -41,7 +42,9 @@ class WhatsappVariaveisService
         $variaveisPreenchidas = [];
 
         // Para cada {{n}} do template, pega o valor do campo escolhido. Ex.: 1 => 'nome_inscrito' vira 1 => 'Ana Silva'.
-        foreach ($mensagem->variaveis_template ?? [] as $posicao => $campo) {
+        // Só as posições que o template tem: posições a mais salvas na mensagem são ignoradas.
+        for ($posicao = 1; $posicao <= $totalDeVariaveis; $posicao++) {
+            $campo = $mensagem->variaveis_template[$posicao] ?? null;
             $valor = $valores[$campo] ?? null;
 
             // A Meta recusa o envio se alguma variável estiver vazia: campo sem valor vira "-".

@@ -7,6 +7,7 @@ use App\Models\Automacao;
 use App\Models\Contato;
 use App\Models\Evento;
 use App\Models\Inscrito;
+use App\Models\WhatsappMensagem;
 use App\Services\AutomacaoEnvioService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -175,6 +176,36 @@ test('com os IDs já salvos, só confere a conversa e envia, sem procurar o cont
 
     Http::assertSent(fn (Request $request) => $request->url() === 'https://chatwoot.test/api/v1/accounts/1/conversations/30/messages');
     Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'contacts'));
+});
+
+test('envia só as variáveis que o template tem, mesmo com posições a mais ou vazias salvas na mensagem', function () {
+    fingirTemplateAprovadoNaMeta();
+    fingirChatwoot([
+        'GET conversations/30' => Http::response([
+            'id' => 30,
+            'inbox_id' => 7,
+            'meta' => ['sender' => ['id' => 150, 'phone_number' => '+5511987654321']],
+        ]),
+        'POST conversations/30/messages' => mensagemEnviadaNoChatwoot(),
+    ]);
+
+    $inscrito = criarInscritoParaWhatsapp(['chatwoot_contato_id' => 150, 'chatwoot_conversa_id' => 30]);
+
+    // O template tem 3 variáveis; a mensagem foi salva com a 2 vazia e uma 4ª posição que sobrou.
+    Automacao::factory()->create([
+        'evento_id' => $inscrito->evento_id,
+        'minutos_disparo' => 0,
+        'filtro' => FiltroPublico::SemFiltro,
+        'whatsapp_mensagem_id' => WhatsappMensagem::factory()->create([
+            'variaveis_template' => [1 => 'nome_inscrito', 2 => null, 3 => 'nome_evento', 4 => 'local'],
+        ])->id,
+    ]);
+
+    app(AutomacaoEnvioService::class)->enviarMensagensImediatasSeHouver($inscrito, TipoGatilho::AposInscricao);
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/conversations/30/messages')
+        // Só as 3 do template: a 2 vazia vai como "-" e a 4ª posição não vai.
+        && str_contains($request->body(), '"processed_params":{"body":{"1":"Ana Silva","2":"-","3":"Summit de Marketing"}}'));
 });
 
 test('Chatwoot reinstalado: a conversa salva não existe mais, então procura ou cria de novo e atualiza os IDs', function () {

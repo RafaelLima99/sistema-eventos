@@ -22,6 +22,11 @@ class WhatsappTemplateService
     private const SEGUNDOS_EM_CACHE = 300;
 
     /**
+     * Máximo de páginas buscadas na Meta (100 templates cada, ou seja, até 1.500 templates).
+     */
+    private const MAXIMO_DE_PAGINAS = 15;
+
+    /**
      * Templates aprovados da conta, indexados pelo nome do template.
      *
      * Cada template tem: nome, categoria, categoria_meta, categoria_classe, idioma, qualidade,
@@ -67,8 +72,12 @@ class WhatsappTemplateService
         $parametros = ['status' => 'APPROVED', 'fields' => 'id,name,language,category,quality_score,components', 'limit' => 100];
         $templates = [];
 
-        // A Meta devolve no máximo 100 por vez; "paging.next" traz o link da próxima página (some na última).
-        while ($url) {
+        $paginasBuscadas = 0;
+
+        // A Meta devolve no máximo 100 por vez. Para pegar a próxima página, envia os mesmos parâmetros
+        // mais o cursor "after" (onde a página anterior parou). Na última página, "paging.next" não vem.
+        // Não usa o link pronto de "paging.next": a partir da 2ª página ele repete os mesmos templates sem parar.
+        do {
             // Http:: é o cliente do Laravel para chamar APIs externas (aqui, a da Meta).
             $resposta = Http::withToken(config('services.whatsapp.token')) // Envia o token: prova que o sistema pode ver os templates da conta.
                 ->connectTimeout(3) // Espera no máximo 3s para conectar.
@@ -81,9 +90,11 @@ class WhatsappTemplateService
                 $templates[$templateDaMeta['name']] = $this->converter($templateDaMeta);
             }
 
-            $url = $resposta['paging']['next'] ?? null;
-            $parametros = []; // O link da próxima página já vem com os parâmetros.
-        }
+            $parametros['after'] = $resposta['paging']['cursors']['after'] ?? null;
+            $paginasBuscadas++;
+
+            // Proteção: se a Meta nunca disser que acabou, para depois de MAXIMO_DE_PAGINAS (a página não fica travada).
+        } while (isset($resposta['paging']['next']) && $paginasBuscadas < self::MAXIMO_DE_PAGINAS);
 
         return $templates;
     }

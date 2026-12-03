@@ -317,20 +317,19 @@ test('não envia o lembrete de não pagantes para quem pagou antes do horário',
     Http::assertNothingSent();
 });
 
-test('não envia para quem se inscreveu antes de a automação existir', function () {
+test('envia também para quem se inscreveu antes de a automação existir', function () {
     fingirSendgrid();
     $this->freezeTime();
 
     $evento = Evento::factory()->create();
     Inscrito::factory()->create(['evento_id' => $evento->id]);
 
-    $this->travel(1)->minutes();
+    // A automação de 15 min é criada 20 min depois da inscrição: o tempo já passou, envia na próxima rodada.
+    $this->travel(20)->minutes();
     criarAutomacaoDeEmailAgendada($evento, 15);
-
-    $this->travel(15)->minutes();
     rodarAgendador();
 
-    Http::assertNothingSent();
+    Http::assertSentCount(1);
 });
 
 test('não envia com mais de 24h de atraso', function () {

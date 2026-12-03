@@ -50,7 +50,7 @@ class EnviarWhatsappDaAutomacao implements ShouldQueue
             ?? throw new RuntimeException("O template \"{$mensagem->nome_template_meta}\" não está aprovado na Meta.");
 
         // Valor de cada {{n}} do template para este inscrito (ex.: [1 => 'Ana', 2 => 'Summit']).
-        $variaveisPreenchidas = $whatsappVariaveisService->preencher($mensagem, $this->inscrito);
+        $variaveisPreenchidas = $whatsappVariaveisService->preencher($mensagem, $this->inscrito, $template['total_variaveis']);
 
         $chatwootService->enviarMensagemWhatsapp(
             contato: $this->inscrito->contato,

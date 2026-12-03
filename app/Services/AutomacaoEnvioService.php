@@ -100,15 +100,14 @@ class AutomacaoEnvioService
         // Ex.: agora 10:30, automação de 15 min => até 10:15. Quem entrou às 10:10 recebe; às 10:20, ainda não, pois não se passaram 15 min da inscrição (ou do pagamento).
         $ate = now()->subMinutes($automacao->minutos_disparo);
 
-        // A partir de: o mais recente entre 24h antes do "até" e a criação da automação.
-        // - Não envia com mais de 24h de atraso (ver HORAS_DE_TOLERANCIA).
-        // - Não envia para quem entrou antes de a automação existir: numa automação nova, a tabela
-        //   automacao_envios está vazia e não barraria os inscritos antigos.
+        // A partir de: 24h antes do "até". Não envia com mais de 24h de atraso (ver HORAS_DE_TOLERANCIA).
+        // Vale também para quem se inscreveu antes de a automação ser criada: uma automação nova num evento
+        // em andamento alcança quem completou o tempo nas últimas 24h.
         //
         // Por que uma janela e não só o horário exato (10:15): se o agendador parar alguns minutos (deploy, reinício),
         // quem completou o tempo nesse intervalo recebe na próxima rodada. A janela não repete envios porque a
         // consulta abaixo só traz quem ainda não recebeu (tabela automacao_envios).
-        $aPartirDe = max($ate->copy()->subHours(self::HORAS_DE_TOLERANCIA), $automacao->created_at);
+        $aPartirDe = $ate->copy()->subHours(self::HORAS_DE_TOLERANCIA);
 
         // Inscritos que já receberam esta automação (tabela automacao_envios).
         // Não é executada aqui: vira uma subconsulta dentro do whereNotIn abaixo.

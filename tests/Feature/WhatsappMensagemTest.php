@@ -252,20 +252,36 @@ test('busca na API da Meta só os templates aprovados, com o token configurado',
         && $request['status'] === 'APPROVED');
 });
 
-test('busca as próximas páginas de templates da Meta', function () {
-    Http::fake([
-        'graph.facebook.com/v24.0/123456/message_templates*' => Http::response([
-            'data' => [['id' => '1', 'name' => 'primeira_pagina', 'language' => 'pt_BR', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Olá {{1}}']]]],
-            'paging' => ['next' => 'https://graph.facebook.com/v24.0/pagina-2'],
-        ]),
-        'graph.facebook.com/v24.0/pagina-2' => Http::response([
-            'data' => [['id' => '2', 'name' => 'segunda_pagina', 'language' => 'pt_BR', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Oi {{1}}']]]],
-        ]),
-    ]);
+test('busca as próximas páginas de templates da Meta pelo cursor "after", com os mesmos filtros', function () {
+    $template = fn (string $nome) => ['id' => $nome, 'name' => $nome, 'language' => 'pt_BR', 'category' => 'UTILITY', 'components' => [['type' => 'BODY', 'text' => 'Olá {{1}}']]];
+
+    Http::fake(fn (Request $request) => isset($request['after'])
+        // 2ª página (a última): sem "paging.next".
+        ? Http::response(['data' => [$template('segunda_pagina')]])
+        : Http::response([
+            'data' => [$template('primeira_pagina')],
+            'paging' => ['cursors' => ['after' => 'cursor-da-pagina-2'], 'next' => 'https://graph.facebook.com/link-que-repete'],
+        ]));
 
     $this->get(route('whatsapp-mensagens.create'))
         ->assertSee('primeira_pagina')
         ->assertSee('segunda_pagina');
+
+    Http::assertSentCount(2);
+    Http::assertSent(fn (Request $request) => ($request->data()['after'] ?? null) === 'cursor-da-pagina-2'
+        && $request['status'] === 'APPROVED'
+        && str_starts_with($request->url(), 'https://graph.facebook.com/v24.0/123456/message_templates'));
+});
+
+test('para de buscar páginas se a Meta nunca disser que acabou', function () {
+    Http::fake(['graph.facebook.com/*' => Http::response([
+        'data' => [['id' => '1', 'name' => 'sempre_o_mesmo', 'language' => 'pt_BR', 'category' => 'UTILITY', 'components' => []]],
+        'paging' => ['cursors' => ['after' => 'mesmo-cursor'], 'next' => 'https://graph.facebook.com/link-que-repete'],
+    ])]);
+
+    $this->get(route('whatsapp-mensagens.create'))->assertOk();
+
+    Http::assertSentCount(15);
 });
 
 test('abre o formulário com um aviso quando a Meta não responde', function () {
