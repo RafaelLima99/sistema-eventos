@@ -1,7 +1,6 @@
 {{-- Campos do formulário de disparo. Usado por create e edit. $disparo só existe na edição. --}}
 @php
     // Valores que já vêm marcados ao abrir: os de antes de um erro de validação ou, na edição, os salvos.
-    $todosContatos = (string) old('todos_contatos', isset($disparo) ? (int) $disparo->todos_contatos : 1);
     $eventosMarcados = old('eventos', isset($disparo) ? $disparo->eventos->pluck('id')->all() : []);
     $filtroEscolhido = old('filtro', $disparo->filtro->value ?? 'sem_filtro');
 @endphp
@@ -13,46 +12,25 @@
 
         <div class="card">
             <div class="card-head">
-                <h3><span class="pill blue">1</span>&nbsp;Contatos</h3>
+                <h3><span class="pill blue">1</span>&nbsp;Eventos</h3>
             </div>
             <div class="card-pad">
-                <div class="row g-2">
-                    <div class="col-12 col-sm-6">
-                        <label class="opt-card">
-                            <input type="radio" name="todos_contatos" value="1" class="visually-hidden" @checked($todosContatos === '1')>
-                            <div class="oc-ic"><i class="bi bi-people"></i></div>
-                            <b>Todos os contatos</b>
-                        </label>
-                    </div>
-                    <div class="col-12 col-sm-6">
-                        <label class="opt-card">
-                            <input type="radio" name="todos_contatos" value="0" class="visually-hidden" @checked($todosContatos === '0')>
-                            <div class="oc-ic"><i class="bi bi-calendar-event"></i></div>
-                            <b>Inscritos em evento</b>
-                        </label>
-                    </div>
+                <div class="search-inline w-100 mb-2">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="buscaEvento" placeholder="Buscar evento por nome...">
                 </div>
-
-                {{-- Só aparece com "Inscritos em evento" (disparo.js). --}}
-                <div id="contatosEventos" class="mt-3 d-none">
-                    <div class="search-inline w-100 mb-2">
-                        <i class="bi bi-search"></i>
-                        <input type="text" id="buscaEvento" placeholder="Buscar evento por nome...">
-                    </div>
-                    <div class="ev-pick">
-                        @foreach ($eventos as $evento)
-                            <label class="ev-opt">
-                                <input type="checkbox" name="eventos[]" value="{{ $evento->id }}" @checked(in_array($evento->id, $eventosMarcados))>
-                                <div class="ev-name">{{ $evento->titulo }}</div>
-                            </label>
-                        @endforeach
-                    </div>
-                    @error('eventos')
-                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                    @enderror
-                    <div class="form-hint">Seleciona os contatos inscritos nos eventos marcados. Marque um ou mais eventos.</div>
+                <div class="ev-pick" id="listaEventos">
+                    @foreach ($eventos as $evento)
+                        <label class="ev-opt">
+                            <input type="checkbox" name="eventos[]" value="{{ $evento->id }}" @checked(in_array($evento->id, $eventosMarcados))>
+                            <div class="ev-name">{{ $evento->titulo }}</div>
+                        </label>
+                    @endforeach
                 </div>
-                <div class="form-hint">"Todos os contatos" atinge toda a base de contatos, mesmo quem nunca se inscreveu em um evento.</div>
+                @error('eventos')
+                    <div class="invalid-feedback d-block">{{ $message }}</div>
+                @enderror
+                <div class="form-hint">A mensagem vai para os inscritos dos eventos marcados. Quem está inscrito em mais de um recebe uma vez só.</div>
             </div>
         </div>
 

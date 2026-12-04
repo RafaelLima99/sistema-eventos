@@ -12,7 +12,7 @@ beforeEach(function () {
 });
 
 /**
- * Dados válidos do formulário de disparo, para todos os contatos.
+ * Dados válidos do formulário de disparo, com um evento marcado.
  *
  * @return array<string, mixed>
  */
@@ -20,7 +20,7 @@ function dadosDoDisparo(array $sobrescrever = []): array
 {
     return [
         'whatsapp_mensagem_id' => WhatsappMensagem::factory()->create()->id,
-        'todos_contatos' => '1',
+        'eventos' => [Evento::factory()->create()->id],
         'filtro' => 'sem_filtro',
         'data' => '2026-12-10',
         'hora' => '10:00',
@@ -38,13 +38,12 @@ test('lista os disparos com a mensagem, os contatos, o envio e o status', functi
     $this->get(route('disparos.index'))
         ->assertOk()
         ->assertSee('Convite lote 2')
-        ->assertSee('Todos os contatos')
         ->assertSee('10/12/2026 10:00')
         ->assertSee('Agendado');
 });
 
 test('mostra quantos eventos o disparo atinge', function () {
-    $disparo = Disparo::factory()->create(['todos_contatos' => false]);
+    $disparo = Disparo::factory()->create();
     $disparo->eventos()->attach(Evento::factory()->count(2)->create());
 
     $this->get(route('disparos.index'))->assertSee('2 evento(s)');
@@ -66,8 +65,9 @@ test('pagina os disparos de 15 em 15', function () {
         ->assertViewHas('disparos', fn ($disparos) => $disparos->count() === 1);
 });
 
-test('cria um disparo agendado para todos os contatos', function () {
-    $dados = dadosDoDisparo();
+test('cria um disparo agendado para os inscritos dos eventos marcados', function () {
+    $eventos = Evento::factory()->count(2)->create();
+    $dados = dadosDoDisparo(['eventos' => $eventos->pluck('id')->all()]);
 
     $this->post(route('disparos.store'), $dados)
         ->assertRedirect(route('disparos.index'))
@@ -77,24 +77,9 @@ test('cria um disparo agendado para todos os contatos', function () {
 
     expect($disparo)
         ->whatsapp_mensagem_id->toBe($dados['whatsapp_mensagem_id'])
-        ->todos_contatos->toBeTrue()
         ->filtro->toBe(FiltroPublico::SemFiltro)
         ->status->toBe(StatusDisparo::Agendado)
         ->and($disparo->agendado_para->format('Y-m-d H:i'))->toBe('2026-12-10 10:00')
-        ->and($disparo->eventos)->toBeEmpty();
-});
-
-test('cria um disparo para os inscritos dos eventos marcados', function () {
-    $eventos = Evento::factory()->count(2)->create();
-
-    $this->post(route('disparos.store'), dadosDoDisparo([
-        'todos_contatos' => '0',
-        'eventos' => $eventos->pluck('id')->all(),
-    ]))->assertRedirect(route('disparos.index'));
-
-    $disparo = Disparo::firstOrFail();
-
-    expect($disparo->todos_contatos)->toBeFalse()
         ->and($disparo->eventos->pluck('id')->sort()->values()->all())->toBe($eventos->pluck('id')->sort()->values()->all());
 });
 
@@ -129,8 +114,8 @@ test('mostra a data e a hora salvas em campos separados na edição', function (
         ->assertSee('name="hora" type="time" value="10:00"', false);
 });
 
-test('exige pelo menos um evento quando o disparo é para inscritos em evento', function () {
-    $this->post(route('disparos.store'), dadosDoDisparo(['todos_contatos' => '0']))
+test('exige pelo menos um evento', function () {
+    $this->post(route('disparos.store'), dadosDoDisparo(['eventos' => []]))
         ->assertSessionHasErrors(['eventos' => 'Marque pelo menos um evento.']);
 
     expect(Disparo::count())->toBe(0);
@@ -140,7 +125,7 @@ test('não cria o disparo sem os campos obrigatórios', function () {
     $this->post(route('disparos.store'), [])
         ->assertSessionHasErrors([
             'whatsapp_mensagem_id' => 'Escolha a mensagem de WhatsApp.',
-            'todos_contatos',
+            'eventos' => 'Marque pelo menos um evento.',
             'filtro',
             'status',
         ]);
@@ -167,7 +152,7 @@ test('mostra o formulário de criação com eventos e mensagens', function () {
 
 test('mostra o formulário de edição com os eventos marcados', function () {
     $evento = Evento::factory()->create(['titulo' => 'Summit 2026']);
-    $disparo = Disparo::factory()->create(['todos_contatos' => false]);
+    $disparo = Disparo::factory()->create();
     $disparo->eventos()->attach($evento);
 
     $this->get(route('disparos.edit', $disparo))
@@ -175,16 +160,32 @@ test('mostra o formulário de edição com os eventos marcados', function () {
         ->assertSee('value="'.$evento->id.'" checked', false);
 });
 
-test('ao trocar para todos os contatos, remove os eventos que estavam marcados', function () {
-    $disparo = Disparo::factory()->create(['todos_contatos' => false]);
+test('ao editar, troca os eventos do disparo', function () {
+    $disparo = Disparo::factory()->create();
     $disparo->eventos()->attach(Evento::factory()->create());
+    $novoEvento = Evento::factory()->create();
 
-    $this->put(route('disparos.update', $disparo), dadosDoDisparo(['todos_contatos' => '1']))
+    $this->put(route('disparos.update', $disparo), dadosDoDisparo(['eventos' => [$novoEvento->id]]))
         ->assertRedirect(route('disparos.index'))
         ->assertSessionHas('sucesso', 'Disparo atualizado.');
 
-    expect($disparo->refresh()->todos_contatos)->toBeTrue()
-        ->and($disparo->eventos)->toBeEmpty();
+    expect($disparo->refresh()->eventos->pluck('id')->all())->toBe([$novoEvento->id]);
+});
+
+test('disparo concluído não pode ser editado', function () {
+    $disparo = Disparo::factory()->create(['status' => StatusDisparo::Concluido]);
+
+    $this->get(route('disparos.index'))->assertDontSee(route('disparos.edit', $disparo));
+
+    $this->get(route('disparos.edit', $disparo))
+        ->assertRedirect(route('disparos.index'))
+        ->assertSessionHas('erro', 'Este disparo já foi enviado e não pode ser editado.');
+
+    $this->put(route('disparos.update', $disparo), dadosDoDisparo(['status' => 'agendado']))
+        ->assertRedirect(route('disparos.index'))
+        ->assertSessionHas('erro');
+
+    expect($disparo->refresh()->status)->toBe(StatusDisparo::Concluido);
 });
 
 test('remove o disparo', function () {

@@ -27,9 +27,8 @@ class StoreDisparoRequest extends FormRequest
     {
         return [
             'whatsapp_mensagem_id' => ['required', 'exists:whatsapp_mensagens,id'],
-            'todos_contatos' => ['required', 'boolean'],
-            // Com "Inscritos em evento", é preciso marcar pelo menos um evento.
-            'eventos' => ['exclude_if:todos_contatos,1', 'required', 'array'],
+            // O disparo vai para os inscritos dos eventos marcados: é preciso marcar pelo menos um.
+            'eventos' => ['required', 'array'],
             'eventos.*' => ['exists:eventos,id'],
             'filtro' => ['required', Rule::enum(FiltroPublico::class)],
             // Data e hora andam juntas: preenchida uma, a outra é obrigatória. Em branco as duas, o envio é imediato.
