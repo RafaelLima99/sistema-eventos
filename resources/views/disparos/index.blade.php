@@ -32,7 +32,7 @@
             <thead>
                 <tr>
                     <th>Mensagem</th>
-                    <th>Contatos</th>
+                    <th>Eventos</th>
                     <th>Envio</th>
                     <th>Status</th>
                     <th class="text-end">Ações</th>
@@ -45,7 +45,7 @@
                             <span class="chan-ic wa"><i class="bi bi-whatsapp"></i></span>
                             <span class="strong">{{ $disparo->whatsappMensagem?->titulo ?? '—' }}</span>
                         </td>
-                        <td>{{ $disparo->todos_contatos ? 'Todos os contatos' : $disparo->eventos_count.' evento(s)' }}</td>
+                        <td>{{ $disparo->eventos_count }} evento(s)</td>
                         <td>
                             @if ($disparo->agendado_para)
                                 <span class="strong">{{ $disparo->agendado_para->format('d/m/Y H:i') }}</span>
@@ -62,12 +62,15 @@
                                     <i class="bi bi-three-dots"></i>
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end">
-                                    <li>
-                                        <a class="dropdown-item" href="{{ route('disparos.edit', $disparo) }}">
-                                            <i class="bi bi-pencil"></i>Editar
-                                        </a>
-                                    </li>
-                                    <li><hr class="dropdown-divider"></li>
+                                    {{-- Disparo concluído já foi enviado: editar não mudaria nada. --}}
+                                    @if ($disparo->status !== \App\Enums\StatusDisparo::Concluido)
+                                        <li>
+                                            <a class="dropdown-item" href="{{ route('disparos.edit', $disparo) }}">
+                                                <i class="bi bi-pencil"></i>Editar
+                                            </a>
+                                        </li>
+                                        <li><hr class="dropdown-divider"></li>
+                                    @endif
                                     <li>
                                         <form method="POST" action="{{ route('disparos.destroy', $disparo) }}" onsubmit="return confirm('Deseja remover este disparo?')">
                                             @csrf

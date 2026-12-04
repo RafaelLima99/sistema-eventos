@@ -2,7 +2,7 @@
 
 use App\Enums\FiltroPublico;
 use App\Enums\TipoGatilho;
-use App\Jobs\EnviarWhatsappDaAutomacao;
+use App\Jobs\EnviarWhatsapp;
 use App\Models\Automacao;
 use App\Models\Contato;
 use App\Models\Evento;
@@ -274,8 +274,8 @@ test('o agendador envia o WhatsApp da automação com tempo depois que o tempo p
     app(AutomacaoEnvioService::class)->enviarMensagensAgendadasSeHouver();
     app(AutomacaoEnvioService::class)->enviarMensagensAgendadasSeHouver();
 
-    Queue::assertPushedTimes(EnviarWhatsappDaAutomacao::class, 1);
-    Queue::assertPushed(EnviarWhatsappDaAutomacao::class, fn (EnviarWhatsappDaAutomacao $job) => $job->automacao->is($automacao) && $job->inscrito->is($inscrito));
+    Queue::assertPushedTimes(EnviarWhatsapp::class, 1);
+    Queue::assertPushed(EnviarWhatsapp::class, fn (EnviarWhatsapp $job) => $job->mensagem->is($automacao->whatsappMensagem) && $job->inscrito->is($inscrito));
 });
 
 test('inscrito sem telefone válido não entra na fila do WhatsApp', function (?string $telefone) {
@@ -297,7 +297,7 @@ test('o job falha (e a fila tenta de novo) se o template não estiver aprovado n
     $inscrito = criarInscritoParaWhatsapp();
     $automacao = Automacao::factory()->create(['evento_id' => $inscrito->evento_id]);
 
-    expect(fn () => EnviarWhatsappDaAutomacao::dispatchSync($automacao, $inscrito))
+    expect(fn () => EnviarWhatsapp::dispatchSync($automacao->whatsappMensagem, $inscrito))
         ->toThrow(RuntimeException::class, 'O template "lembrete_pagamento_15min" não está aprovado na Meta.');
 
     Http::assertNotSent(fn (Request $request) => str_starts_with($request->url(), 'https://chatwoot.test'));

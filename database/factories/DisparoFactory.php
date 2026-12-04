@@ -22,7 +22,6 @@ class DisparoFactory extends Factory
     {
         return [
             'whatsapp_mensagem_id' => WhatsappMensagem::factory(),
-            'todos_contatos' => true,
             'filtro' => FiltroPublico::SemFiltro,
             'agendado_para' => null,
             'status' => StatusDisparo::Agendado,

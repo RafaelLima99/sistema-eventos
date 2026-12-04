@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable([
     'whatsapp_mensagem_id',
-    'todos_contatos',
     'filtro',
     'agendado_para',
     'status',
@@ -47,7 +46,6 @@ class Disparo extends Model
     protected function casts(): array
     {
         return [
-            'todos_contatos' => 'boolean',
             'filtro' => FiltroPublico::class,
             'agendado_para' => 'datetime',
             'status' => StatusDisparo::class,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusDisparo;
 use App\Http\Requests\StoreDisparoRequest;
 use App\Http\Requests\UpdateDisparoRequest;
 use App\Models\Disparo;
@@ -56,7 +57,6 @@ class DisparoController extends Controller
         // sync: busca os eventos que o disparo já tem salvos na tabela disparo_evento,
         // compara com a lista de eventos marcados no formulário,
         // apaga os que não estão mais na lista e insere os que faltam.
-        // Se a opção "Todos os contatos" foi escolhida, a lista vem vazia e nenhum evento é guardado.
         $disparo->eventos()->sync($request->validated('eventos', []));
 
         return redirect()->route('disparos.index')->with('sucesso', 'Disparo salvo.');
@@ -65,8 +65,12 @@ class DisparoController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Disparo $disparo): View
+    public function edit(Disparo $disparo): View|RedirectResponse
     {
+        if ($disparo->status === StatusDisparo::Concluido) {
+            return $this->avisarQueJaFoiEnviado();
+        }
+
         // Os "..." juntam ao array as listas de opcoesDoFormulario() (eventos e mensagens), ao lado do disparo.
         return view('disparos.edit', ['disparo' => $disparo, ...$this->opcoesDoFormulario()]);
     }
@@ -76,13 +80,16 @@ class DisparoController extends Controller
      */
     public function update(UpdateDisparoRequest $request, Disparo $disparo, DisparoService $disparoService): RedirectResponse
     {
+        if ($disparo->status === StatusDisparo::Concluido) {
+            return $this->avisarQueJaFoiEnviado();
+        }
+
         // ->except('eventos') remove o campo eventos dos dados validados, pois ele não vai para a tabela disparos (é salvo no sync abaixo).
         $disparo->update($disparoService->prepararDados($request->safe()->except('eventos')));
 
         // sync: busca os eventos que o disparo já tem salvos na tabela disparo_evento,
         // compara com a lista de eventos marcados no formulário,
         // apaga os que não estão mais na lista e insere os que faltam.
-        // Se a opção "Todos os contatos" foi escolhida, a lista vem vazia e todos os eventos do disparo são removidos.
         $disparo->eventos()->sync($request->validated('eventos', []));
 
         return redirect()->route('disparos.index')->with('sucesso', 'Disparo atualizado.');
@@ -96,6 +103,14 @@ class DisparoController extends Controller
         $disparo->delete();
 
         return redirect()->route('disparos.index')->with('sucesso', 'Disparo removido.');
+    }
+
+    /**
+     * Disparo concluído já foi enviado: editar não reenviaria nada, por isso a edição é bloqueada.
+     */
+    private function avisarQueJaFoiEnviado(): RedirectResponse
+    {
+        return redirect()->route('disparos.index')->with('erro', 'Este disparo já foi enviado e não pode ser editado.');
     }
 
     /**

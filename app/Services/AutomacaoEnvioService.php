@@ -3,16 +3,12 @@
 namespace App\Services;
 
 use App\Enums\CanalMensagem;
-use App\Enums\FiltroPublico;
 use App\Enums\StatusAutomacao;
-use App\Enums\StatusIngresso;
-use App\Enums\StatusPresenca;
 use App\Enums\TipoGatilho;
 use App\Jobs\EnviarEmailDaAutomacao;
-use App\Jobs\EnviarWhatsappDaAutomacao;
+use App\Jobs\EnviarWhatsapp;
 use App\Models\Automacao;
 use App\Models\Inscrito;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  * - Agendadas (ex.: 15 min após a inscrição): enviadas pelo agendador (routes/console.php), que roda a cada minuto.
  *
  * Quem já recebeu cada automação fica registrado na tabela automacao_envios, para não receber de novo.
- * E-mail sai pelo SendGrid (EnviarEmailDaAutomacao) e WhatsApp pelo Chatwoot (EnviarWhatsappDaAutomacao).
+ * E-mail sai pelo SendGrid (EnviarEmailDaAutomacao) e WhatsApp pelo Chatwoot (EnviarWhatsapp).
  */
 class AutomacaoEnvioService
 {
@@ -33,6 +29,8 @@ class AutomacaoEnvioService
      * Evita mandar "Seu pagamento está pendente" dias depois.
      */
     private const HORAS_DE_TOLERANCIA = 24;
+
+    public function __construct(private FiltroPublicoService $filtroPublicoService) {}
 
     /**
      * Chamado pelos webhooks logo depois da inscrição (AposInscricao) ou do pagamento (AposPagamento).
@@ -53,7 +51,7 @@ class AutomacaoEnvioService
         foreach ($automacoes as $automacao) {
             // Procura no banco este inscrito com o filtro da automação: se encontrar, ele faz parte do público.
             $queryBuscaInscrito = Inscrito::query()->where('id', $inscrito->id);
-            $fazParteDoFiltro = $this->aplicarFiltro($queryBuscaInscrito, $automacao->filtro)->exists();
+            $fazParteDoFiltro = $this->filtroPublicoService->filtrarInscritos($queryBuscaInscrito, $automacao->filtro)->exists();
 
             // A Hotmart pode reenviar o mesmo webhook: quem já recebeu não recebe de novo.
             $jaRecebeu = $this->inscritoJaRecebeu($automacao, $inscrito);
@@ -121,7 +119,8 @@ class AutomacaoEnvioService
             // Só quem ainda não recebeu.
             ->whereNotIn('id', $queryInscritosQueJaReceberam);
 
-        return $this->aplicarFiltro($query, $automacao->filtro)->get();
+        // Só o público escolhido na automação (Pagantes, Não pagantes…).
+        return $this->filtroPublicoService->filtrarInscritos($query, $automacao->filtro)->get();
     }
 
     /**
@@ -150,37 +149,6 @@ class AutomacaoEnvioService
     }
 
     /**
-     * Restringe a consulta de inscritos ao filtro (público) escolhido na automação.
-     * O status é lido na hora do envio: quem pagou antes dos 15 minutos não recebe o lembrete de "não pagantes".
-     *
-     * @param  Builder<Inscrito>  $query
-     * @return Builder<Inscrito>
-     */
-    private function aplicarFiltro(Builder $query, FiltroPublico $filtro): Builder
-    {
-        if ($filtro === FiltroPublico::Pagantes) {
-            return $query->where('status_ingresso', StatusIngresso::Pago);
-        }
-
-        if ($filtro === FiltroPublico::NaoPagantes) {
-            return $query->where('status_ingresso', StatusIngresso::Pendente);
-        }
-
-        // Presença só é marcada no dia do evento: logo após a inscrição ninguém é presente nem ausente ainda.
-        if ($filtro === FiltroPublico::Presentes) {
-            return $query->where('status_presenca', StatusPresenca::Presente);
-        }
-
-        if ($filtro === FiltroPublico::Ausentes) {
-            return $query->where('status_presenca', StatusPresenca::Ausente);
-        }
-
-        // "Toda a base" (sem filtro): todos os inscritos.
-        // Atenção: um filtro novo criado no enum também cai aqui (envia para todos) até ganhar o seu if.
-        return $query;
-    }
-
-    /**
      * Registra que o inscrito recebeu a automação e coloca a mensagem na fila.
      * O envio de verdade acontece no job, fora do webhook e do agendador.
      */
@@ -202,7 +170,7 @@ class AutomacaoEnvioService
             // Registra antes de enviar: na próxima rodada do agendador, este inscrito já não aparece.
             $this->registrarEnvio($automacao, $inscrito);
 
-            EnviarWhatsappDaAutomacao::dispatch($automacao, $inscrito);
+            EnviarWhatsapp::dispatch($automacao->whatsappMensagem, $inscrito);
         }
     }
 }

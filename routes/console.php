@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\AutomacaoEnvioService;
+use App\Services\DisparoEnvioService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -18,5 +19,12 @@ Schedule::command('queue:prune-batches --hours=48 --unfinished=72 --cancelled=72
 // Roda no container "scheduler" (desenvolvimento e produção), que sobe junto com o docker compose up -d.
 Schedule::call(fn (AutomacaoEnvioService $automacaoEnvioService) => $automacaoEnvioService->enviarMensagensAgendadasSeHouver())
     ->name('enviar-mensagens-agendadas-das-automacoes')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+// Envia os disparos agendados cujo horário já chegou (e os sem horário, de envio imediato).
+// Roda a cada minuto; withoutOverlapping() não deixa começar uma rodada antes de a anterior terminar.
+Schedule::call(fn (DisparoEnvioService $disparoEnvioService) => $disparoEnvioService->enviarDisparosAgendadosSeHouver())
+    ->name('enviar-disparos-agendados')
     ->everyMinute()
     ->withoutOverlapping();
