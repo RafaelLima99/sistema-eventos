@@ -20,7 +20,7 @@
                 <div class="row g-3">
                     <div class="col-12">
                         <label class="form-label">Nome do evento</label>
-                        <input name="titulo" value="{{ old('titulo') }}" class="form-control @error('titulo') is-invalid @enderror" placeholder="Ex.: Summit de Marketing Digital 2026">
+                        <input name="titulo" value="{{ old('titulo') }}" class="form-control @error('titulo') is-invalid @enderror" placeholder="Ex.: Curso Expresso">
                         @error('titulo')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -48,7 +48,7 @@
                     </div>
                     <div class="col-md-6">
                         <label class="form-label">Local</label>
-                        <input name="local" value="{{ old('local') }}" class="form-control @error('local') is-invalid @enderror" placeholder="Ex.: Centro de Convenções Frei Caneca">
+                        <input name="local" value="{{ old('local') }}" class="form-control @error('local') is-invalid @enderror" placeholder="Ex.: Sebrae">
                         @error('local')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -58,7 +58,7 @@
                     --}}
                     <div class="col-md-3">
                         <label class="form-label">Valor do ingresso</label>
-                        <div class="input-icon"><i class="bi bi-cash"></i><input name="preco_ingresso" value="{{ old('preco_ingresso') }}" class="form-control @error('preco_ingresso') is-invalid @enderror" placeholder="600,00"></div>
+                        <div class="input-icon"><i class="bi bi-cash"></i><input name="preco_ingresso" value="{{ old('preco_ingresso') }}" class="form-control @error('preco_ingresso') is-invalid @enderror" placeholder="35,00"></div>
                         @error('preco_ingresso')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -72,7 +72,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Cidade</label>
-                        <input name="cidade" value="{{ old('cidade') }}" class="form-control @error('cidade') is-invalid @enderror" placeholder="Ex.: São Paulo">
+                        <input name="cidade" value="{{ old('cidade', 'Recife') }}" class="form-control @error('cidade') is-invalid @enderror" placeholder="Ex.: Recife">
                         @error('cidade')
                             <div class="invalid-feedback d-block">{{ $message }}</div>
                         @enderror
@@ -81,7 +81,10 @@
                         <label class="form-label">UF</label>
                         <select name="uf" class="form-select @error('uf') is-invalid @enderror">
                             <option value="">UF</option>
+                            {{-- PE primeiro na lista (a maioria dos eventos é em Pernambuco); depois os outros estados. --}}
+                            <option value="PE" @selected(old('uf', 'PE') === 'PE')>PE</option>
                             @foreach (App\Enums\Uf::cases() as $uf)
+                                @continue($uf === App\Enums\Uf::Pe)
                                 <option value="{{ $uf->value }}" @selected(old('uf', 'PE') === $uf->value)>{{ $uf->value }}</option>
                             @endforeach
                         </select>
