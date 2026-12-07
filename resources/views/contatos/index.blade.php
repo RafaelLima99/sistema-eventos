@@ -94,14 +94,14 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Telefone</label>
-                            <input name="telefone" value="{{ old('telefone') }}" class="form-control @error('telefone') is-invalid @enderror" placeholder="(11) 99000-0000">
+                            <input name="telefone" value="{{ old('telefone') }}" class="form-control @error('telefone') is-invalid @enderror" data-mascara-telefone placeholder="(81) 99999-9999" inputmode="numeric" maxlength="15">
                             @error('telefone')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">CPF</label>
-                            <input name="cpf" value="{{ old('cpf') }}" class="form-control mono @error('cpf') is-invalid @enderror" placeholder="000.000.000-00">
+                            <input name="cpf" value="{{ old('cpf') }}" class="form-control mono @error('cpf') is-invalid @enderror" data-mascara-cpf placeholder="000.000.000-00" inputmode="numeric" maxlength="14">
                             @error('cpf')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
@@ -115,7 +115,7 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label">Negócio</label>
-                            <input name="negocio" value="{{ old('negocio') }}" class="form-control @error('negocio') is-invalid @enderror" placeholder="Ex.: Agência, SaaS B2B...">
+                            <input name="negocio" value="{{ old('negocio') }}" class="form-control @error('negocio') is-invalid @enderror" placeholder="Ex.: Agência">
                             @error('negocio')
                                 <div class="invalid-feedback d-block">{{ $message }}</div>
                             @enderror
@@ -191,3 +191,8 @@
     </script>
     @endpush
 @endif
+
+@push('scripts')
+<script src="{{ asset('assets/js/mascara-cpf.js') }}"></script>
+<script src="{{ asset('assets/js/mascara-telefone.js') }}"></script>
+@endpush
