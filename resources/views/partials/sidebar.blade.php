@@ -24,7 +24,8 @@
         <div class="nav-group">
             <p>Sistema</p>
             <a class="side-link {{ request()->routeIs('usuarios.*') ? 'active' : '' }} d-flex align-items-center" href="{{ route('usuarios.index') }}"><i class="bi bi-person-badge"></i><span>Usuários</span></a>
-            <a class="side-link {{ request()->routeIs('configuracoes.*') ? 'active' : '' }} d-flex align-items-center" href="{{ route('configuracoes.index') }}"><i class="bi bi-gear"></i><span>Configurações</span></a>
+            {{-- Configurações ainda não foi implementada: escondida do menu até ficar pronta. --}}
+            {{-- <a class="side-link {{ request()->routeIs('configuracoes.*') ? 'active' : '' }} d-flex align-items-center" href="{{ route('configuracoes.index') }}"><i class="bi bi-gear"></i><span>Configurações</span></a> --}}
         </div>
     </div>
 </aside>
