@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\AutomacaoController;
 use App\Http\Controllers\ContatoController;
 use App\Http\Controllers\ContatoImportacaoController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisparoController;
 use App\Http\Controllers\EmailMensagemController;
 use App\Http\Controllers\EventoController;
@@ -22,7 +23,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
-    Route::view('/', 'dashboard')->name('dashboard');
+    Route::get('/', DashboardController::class)->name('dashboard');
     // Presença
     Route::get('/presenca', [PresencaController::class, 'index'])->name('presenca.index');
     Route::post('/presenca/{inscrito}', [PresencaController::class, 'store'])->name('presenca.store');

@@ -8,15 +8,14 @@
 
   <div class="page-title d-flex align-items-start gap-3 flex-wrap">
     <div>
-      <h2>Bem-vindo de volta, Rafael 👋</h2>
+      <h2>Bem-vindo de volta, {{ auth()->user()->name }} 👋</h2>
     </div>
     <div class="actions ms-auto d-flex flex-wrap">
       <form method="GET" class="d-flex flex-wrap gap-2">
         <select class="filter-select" name="evento">
-          <option>Todos os eventos</option>
-          <option selected>Summit de Marketing Digital 2026</option>
-          <option>Workshop de Vendas B2B — Turma 12</option>
-          <option>Conferência de Produto &amp; Growth</option>
+          @foreach ($eventos as $evento)
+            <option value="{{ $evento->id }}" @selected($eventoEscolhidoId === $evento->id)>{{ $evento->titulo }}</option>
+          @endforeach
         </select>
         <button type="submit" class="btn btn-outline-primary"><i class="bi bi-search"></i>Buscar</button>
       </form>
@@ -33,8 +32,8 @@
             <i class="bi bi-people fs-4"></i>
           </span>
           <div class="small text-secondary">Inscritos</div>
-          <div class="fs-3 fw-bold text-dark">128</div>
-          <span class="small text-success d-inline-flex align-items-center gap-1"><i class="bi bi-arrow-up-right"></i>+18 nos últimos 7 dias</span>
+          <div class="fs-3 fw-bold text-dark">{{ $totais['inscritos'] }}</div>
+          <span class="small text-success d-inline-flex align-items-center gap-1"><i class="bi bi-arrow-up-right"></i>+{{ $totais['inscritos_recentes'] }} nos últimos {{ $totais['dias_recentes'] }} dias</span>
         </div>
       </div>
     </div>
@@ -45,8 +44,8 @@
             <i class="bi bi-cash-coin fs-4"></i>
           </span>
           <div class="small text-secondary">Pagantes</div>
-          <div class="fs-3 fw-bold text-dark">72</div>
-          <span class="small text-success d-inline-flex align-items-center gap-1"><i class="bi bi-arrow-up-right"></i>+9 nos últimos 7 dias</span>
+          <div class="fs-3 fw-bold text-dark">{{ $totais['pagantes'] }}</div>
+          <span class="small text-success d-inline-flex align-items-center gap-1"><i class="bi bi-arrow-up-right"></i>+{{ $totais['pagantes_recentes'] }} nos últimos {{ $totais['dias_recentes'] }} dias</span>
         </div>
       </div>
     </div>
@@ -57,8 +56,8 @@
             <i class="bi bi-hourglass-split fs-4"></i>
           </span>
           <div class="small text-secondary">Não pagantes</div>
-          <div class="fs-3 fw-bold text-dark">56</div>
-          <span class="small text-secondary d-inline-flex align-items-center gap-1"><i class="bi bi-dash"></i>43,8% da base</span>
+          <div class="fs-3 fw-bold text-dark">{{ $totais['nao_pagantes'] }}</div>
+          <span class="small text-secondary d-inline-flex align-items-center gap-1"><i class="bi bi-arrow-up-right"></i>+{{ $totais['nao_pagantes_recentes'] }} nos últimos {{ $totais['dias_recentes'] }} dias</span>
         </div>
       </div>
     </div>
