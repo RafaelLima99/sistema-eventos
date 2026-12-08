@@ -47,7 +47,7 @@
                                 <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="dropdown" data-bs-config='{"popperConfig":{"strategy":"fixed"}}'><i class="bi bi-three-dots"></i></button>
                                 <ul class="dropdown-menu dropdown-menu-end">
                                     <li><a class="dropdown-item" href="{{ route('eventos.show', $evento) }}"><i class="bi bi-eye"></i>Ver detalhes</a></li>
-                                    <li><a class="dropdown-item" href="{{ route('inscritos.index') }}"><i class="bi bi-people"></i>Inscritos</a></li>
+                                    <li><a class="dropdown-item" href="{{ route('inscritos.index', ['evento' => $evento->id]) }}"><i class="bi bi-people"></i>Inscritos</a></li>
                                     <li><hr class="dropdown-divider"></li>
                                     <li><a class="dropdown-item" href="{{ route('eventos.edit', $evento) }}"><i class="bi bi-pencil"></i>Editar</a></li>
                                     <li><a class="dropdown-item" href="{{ route('eventos.create') }}"><i class="bi bi-files"></i>Duplicar</a></li>

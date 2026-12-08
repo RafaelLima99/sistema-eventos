@@ -20,7 +20,7 @@
                     <select name="evento_id" class="form-select @error('evento_id') is-invalid @enderror">
                         <option value="">Escolha um evento...</option>
                         @foreach ($eventos as $evento)
-                            <option value="{{ $evento->id }}" @selected(old('evento_id', $automacao->evento_id ?? null) == $evento->id)>{{ $evento->titulo }}</option>
+                            <option value="{{ $evento->id }}" @selected(old('evento_id', $automacao->evento_id ?? request('evento')) == $evento->id)>{{ $evento->titulo }}</option>
                         @endforeach
                     </select>
                     @error('evento_id')

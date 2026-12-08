@@ -49,8 +49,8 @@ class EventoController extends Controller
             'status' => StatusEvento::Publicado,
         ]);
 
-        // Vai direto para as automações do evento novo, já filtradas por ele, para cadastrar os gatilhos em seguida.
-        return redirect()->route('automacoes.index', ['evento' => $evento->id])->with('sucesso', 'Evento criado.');
+        // Vai direto para o cadastro do primeiro gatilho, com o evento novo já escolhido no formulário.
+        return redirect()->route('automacoes.create', ['evento' => $evento->id])->with('sucesso', 'Evento criado.');
     }
 
     /**

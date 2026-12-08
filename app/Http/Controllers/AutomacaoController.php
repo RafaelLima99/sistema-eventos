@@ -53,9 +53,10 @@ class AutomacaoController extends Controller
      */
     public function store(StoreAutomacaoRequest $request, AutomacaoService $automacaoService): RedirectResponse
     {
-        Automacao::create($automacaoService->prepararDados($request->validated()));
+        $automacao = Automacao::create($automacaoService->prepararDados($request->validated()));
 
-        return redirect()->route('automacoes.index')->with('sucesso', 'Automação criada.');
+        // Volta para as automações do mesmo evento: dá para conferir o gatilho e criar o próximo já com o evento escolhido.
+        return redirect()->route('automacoes.index', ['evento' => $automacao->evento_id])->with('sucesso', 'Automação criada.');
     }
 
     /**
@@ -95,7 +96,8 @@ class AutomacaoController extends Controller
     private function opcoesDoFormulario(): array
     {
         return [
-            'eventos' => Evento::orderBy('titulo')->get(['id', 'titulo']),
+            // Eventos mais recentes (data mais nova) em cima: em geral, o gatilho é para um evento que está para acontecer.
+            'eventos' => Evento::orderByDesc('data_evento')->orderByDesc('id')->get(['id', 'titulo']),
             'whatsappMensagens' => WhatsappMensagem::orderBy('titulo')->get(['id', 'titulo']),
             'emailMensagens' => EmailMensagem::orderBy('titulo')->get(['id', 'titulo']),
         ];
