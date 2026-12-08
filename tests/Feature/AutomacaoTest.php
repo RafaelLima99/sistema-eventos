@@ -220,6 +220,15 @@ test('sem evento no filtro, o "Novo gatilho" abre o formulário sem evento escol
         ->assertSee('href="'.route('automacoes.create').'"', false);
 });
 
+test('no formulário, os eventos mais recentes aparecem primeiro', function () {
+    Evento::factory()->create(['titulo' => 'Evento de maio', 'data_evento' => '2026-05-10']);
+    Evento::factory()->create(['titulo' => 'Evento de dezembro', 'data_evento' => '2026-12-20']);
+    Evento::factory()->create(['titulo' => 'Evento de agosto', 'data_evento' => '2026-08-15']);
+
+    $this->get(route('automacoes.create'))
+        ->assertSeeInOrder(['Evento de dezembro', 'Evento de agosto', 'Evento de maio']);
+});
+
 test('mostra o formulário de edição com os dados da automação', function () {
     $automacao = Automacao::factory()->create(['titulo' => 'Lembrete de pagamento', 'minutos_disparo' => 90]);
 

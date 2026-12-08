@@ -96,7 +96,8 @@ class AutomacaoController extends Controller
     private function opcoesDoFormulario(): array
     {
         return [
-            'eventos' => Evento::orderBy('titulo')->get(['id', 'titulo']),
+            // Eventos mais recentes (data mais nova) em cima: em geral, o gatilho é para um evento que está para acontecer.
+            'eventos' => Evento::orderByDesc('data_evento')->orderByDesc('id')->get(['id', 'titulo']),
             'whatsappMensagens' => WhatsappMensagem::orderBy('titulo')->get(['id', 'titulo']),
             'emailMensagens' => EmailMensagem::orderBy('titulo')->get(['id', 'titulo']),
         ];
