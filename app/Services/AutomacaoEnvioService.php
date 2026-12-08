@@ -1,0 +1,176 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\CanalMensagem;
+use App\Enums\StatusAutomacao;
+use App\Enums\TipoGatilho;
+use App\Jobs\EnviarEmailDaAutomacao;
+use App\Jobs\EnviarWhatsapp;
+use App\Models\Automacao;
+use App\Models\Inscrito;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Envia as mensagens das automações para os inscritos.
+ *
+ * Cada automação conta o tempo a partir da inscrição ou do pagamento (TipoGatilho):
+ * - Imediatas (0h 0min): enviadas pelos webhooks, na hora da inscrição (Greatpages) ou do pagamento (Hotmart).
+ * - Agendadas (ex.: 15 min após a inscrição): enviadas pelo agendador (routes/console.php), que roda a cada minuto.
+ *
+ * Quem já recebeu cada automação fica registrado na tabela automacao_envios, para não receber de novo.
+ * E-mail sai pelo SendGrid (EnviarEmailDaAutomacao) e WhatsApp pelo Chatwoot (EnviarWhatsapp).
+ */
+class AutomacaoEnvioService
+{
+    /**
+     * Se o horário de envio passou há mais que isso (ex.: o sistema ficou fora do ar), a mensagem não é mais enviada.
+     * Evita mandar "Seu pagamento está pendente" dias depois.
+     */
+    private const HORAS_DE_TOLERANCIA = 24;
+
+    public function __construct(private FiltroPublicoService $filtroPublicoService) {}
+
+    /**
+     * Chamado pelos webhooks logo depois da inscrição (AposInscricao) ou do pagamento (AposPagamento).
+     * Coloca na fila uma mensagem para cada automação imediata do evento, com esse gatilho, que vale para este inscrito.
+     * Se não houver nenhuma, não faz nada.
+     */
+    public function enviarMensagensImediatasSeHouver(Inscrito $inscrito, TipoGatilho $gatilho): void
+    {
+        // Automações dos dois canais (e-mail e WhatsApp).
+        $automacoes = Automacao::with(['emailMensagem', 'whatsappMensagem'])
+            ->where('evento_id', $inscrito->evento_id)
+            ->where('status', StatusAutomacao::Ativo)
+            ->where('tipo_gatilho', $gatilho)
+            // 0 minutos = "Logo após".
+            ->where('minutos_disparo', 0)
+            ->get();
+
+        foreach ($automacoes as $automacao) {
+            // Procura no banco este inscrito com o filtro da automação: se encontrar, ele faz parte do público.
+            $queryBuscaInscrito = Inscrito::query()->where('id', $inscrito->id);
+            $fazParteDoFiltro = $this->filtroPublicoService->filtrarInscritos($queryBuscaInscrito, $automacao->filtro)->exists();
+
+            // A Hotmart pode reenviar o mesmo webhook: quem já recebeu não recebe de novo.
+            $jaRecebeu = $this->inscritoJaRecebeu($automacao, $inscrito);
+
+            if ($fazParteDoFiltro && ! $jaRecebeu) {
+                $this->colocarNaFila($automacao, $inscrito);
+            }
+        }
+    }
+
+    /**
+     * Chamado pelo agendador a cada minuto (routes/console.php).
+     * Para cada automação com tempo (ex.: 15 min após a inscrição ou 1 dia após o pagamento), envia para os inscritos
+     * cujo tempo já passou e que ainda não receberam. Se não houver nenhum, não faz nada.
+     */
+    public function enviarMensagensAgendadasSeHouver(): void
+    {
+        // Automações dos dois canais (e-mail e WhatsApp).
+        $automacoes = Automacao::with(['emailMensagem', 'whatsappMensagem'])
+            ->where('status', StatusAutomacao::Ativo)
+            // As de 0 minuto são enviadas pelos webhooks (enviarMensagensImediatasSeHouver).
+            ->where('minutos_disparo', '>', 0)
+            ->get();
+
+        foreach ($automacoes as $automacao) {
+            foreach ($this->buscarInscritosQueDevemReceber($automacao) as $inscrito) {
+                $this->colocarNaFila($automacao, $inscrito);
+            }
+        }
+    }
+
+    /**
+     * Inscritos do evento que já chegaram no horário da automação e ainda não a receberam.
+     *
+     * @return Collection<int, Inscrito>
+     */
+    private function buscarInscritosQueDevemReceber(Automacao $automacao): Collection
+    {
+        // Coluna de onde o tempo é contado: data da inscrição ou data do pagamento.
+        // Quem ainda não pagou tem pago_em vazio e não entra nas automações "após o pagamento".
+        $coluna = $automacao->tipo_gatilho === TipoGatilho::AposPagamento ? 'pago_em' : 'created_at';
+
+        // Até: horário atual menos o tempo da automação. Quem se inscreveu (ou pagou) até o horário calculado já completou o tempo.
+        // Ex.: agora 10:30, automação de 15 min => até 10:15. Quem entrou às 10:10 recebe; às 10:20, ainda não, pois não se passaram 15 min da inscrição (ou do pagamento).
+        $ate = now()->subMinutes($automacao->minutos_disparo);
+
+        // A partir de: 24h antes do "até". Não envia com mais de 24h de atraso (ver HORAS_DE_TOLERANCIA).
+        // Vale também para quem se inscreveu antes de a automação ser criada: uma automação nova num evento
+        // em andamento alcança quem completou o tempo nas últimas 24h.
+        //
+        // Por que uma janela e não só o horário exato (10:15): se o agendador parar alguns minutos (deploy, reinício),
+        // quem completou o tempo nesse intervalo recebe na próxima rodada. A janela não repete envios porque a
+        // consulta abaixo só traz quem ainda não recebeu (tabela automacao_envios).
+        $aPartirDe = $ate->copy()->subHours(self::HORAS_DE_TOLERANCIA);
+
+        // Inscritos que já receberam esta automação (tabela automacao_envios).
+        // Não é executada aqui: vira uma subconsulta dentro do whereNotIn abaixo.
+        $queryInscritosQueJaReceberam = DB::table('automacao_envios')
+            ->where('automacao_id', $automacao->id)
+            ->select('inscrito_id');
+
+        $query = Inscrito::query()
+            ->where('evento_id', $automacao->evento_id)
+            ->whereBetween($coluna, [$aPartirDe, $ate])
+            // Só quem ainda não recebeu.
+            ->whereNotIn('id', $queryInscritosQueJaReceberam);
+
+        // Só o público escolhido na automação (Pagantes, Não pagantes…).
+        return $this->filtroPublicoService->filtrarInscritos($query, $automacao->filtro)->get();
+    }
+
+    /**
+     * Procura na tabela automacao_envios a linha desta automação com este inscrito.
+     * Se encontrar, é porque a mensagem já foi enviada.
+     */
+    private function inscritoJaRecebeu(Automacao $automacao, Inscrito $inscrito): bool
+    {
+        return DB::table('automacao_envios')
+            ->where('automacao_id', $automacao->id)
+            ->where('inscrito_id', $inscrito->id)
+            ->exists();
+    }
+
+    /**
+     * Grava na tabela automacao_envios que esta automação foi enviada para este inscrito.
+     */
+    private function registrarEnvio(Automacao $automacao, Inscrito $inscrito): void
+    {
+        DB::table('automacao_envios')->insert([
+            'automacao_id' => $automacao->id,
+            'inscrito_id' => $inscrito->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Registra que o inscrito recebeu a automação e coloca a mensagem na fila.
+     * O envio de verdade acontece no job, fora do webhook e do agendador.
+     */
+    private function colocarNaFila(Automacao $automacao, Inscrito $inscrito): void
+    {
+        if ($automacao->canal === CanalMensagem::Email) {
+            // Registra antes de enviar: na próxima rodada do agendador, este inscrito já não aparece.
+            $this->registrarEnvio($automacao, $inscrito);
+
+            EnviarEmailDaAutomacao::dispatch($automacao, $inscrito);
+        }
+
+        if ($automacao->canal === CanalMensagem::Whatsapp) {
+            // Sem telefone válido não há para onde enviar: não registra, e o inscrito fica de fora.
+            if (! $inscrito->contato->telefoneNoFormatoInternacional()) {
+                return;
+            }
+
+            // Registra antes de enviar: na próxima rodada do agendador, este inscrito já não aparece.
+            $this->registrarEnvio($automacao, $inscrito);
+
+            EnviarWhatsapp::dispatch($automacao->whatsappMensagem, $inscrito);
+        }
+    }
+}
