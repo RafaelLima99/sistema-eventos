@@ -53,9 +53,10 @@ class AutomacaoController extends Controller
      */
     public function store(StoreAutomacaoRequest $request, AutomacaoService $automacaoService): RedirectResponse
     {
-        Automacao::create($automacaoService->prepararDados($request->validated()));
+        $automacao = Automacao::create($automacaoService->prepararDados($request->validated()));
 
-        return redirect()->route('automacoes.index')->with('sucesso', 'Automação criada.');
+        // Volta para as automações do mesmo evento: dá para conferir o gatilho e criar o próximo já com o evento escolhido.
+        return redirect()->route('automacoes.index', ['evento' => $automacao->evento_id])->with('sucesso', 'Automação criada.');
     }
 
     /**

@@ -25,7 +25,8 @@
     <div class="card-head d-flex align-items-center">
         <h3>Gatilhos de comunicação</h3>
         <div class="right ms-auto">
-            <a href="{{ route('automacoes.create') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i>Novo gatilho</a>
+            {{-- Com um evento no filtro, o novo gatilho já abre com esse evento escolhido. --}}
+            <a href="{{ route('automacoes.create', ['evento' => request('evento')]) }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i>Novo gatilho</a>
         </div>
     </div>
     <div class="card-pad">

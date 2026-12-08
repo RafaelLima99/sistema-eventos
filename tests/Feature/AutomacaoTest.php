@@ -80,11 +80,11 @@ test('pagina as automações de 15 em 15', function () {
         ->assertViewHas('automacoes', fn ($automacoes) => $automacoes->count() === 1);
 });
 
-test('cria uma automação de WhatsApp', function () {
+test('cria uma automação de WhatsApp e volta para as automações do mesmo evento', function () {
     $dados = dadosDaAutomacao();
 
     $this->post(route('automacoes.store'), $dados)
-        ->assertRedirect(route('automacoes.index'))
+        ->assertRedirect(route('automacoes.index', ['evento' => $dados['evento_id']]))
         ->assertSessionHas('sucesso', 'Automação criada.');
 
     expect(Automacao::firstOrFail())
@@ -105,7 +105,7 @@ test('guarda só a mensagem do canal escolhido', function () {
     $this->post(route('automacoes.store'), dadosDaAutomacao([
         'canal' => 'email',
         'email_mensagem_id' => $emailMensagem->id,
-    ]))->assertRedirect(route('automacoes.index'));
+    ]))->assertSessionHasNoErrors();
 
     expect(Automacao::firstOrFail())
         ->email_mensagem_id->toBe($emailMensagem->id)
@@ -140,7 +140,7 @@ test('exige a mensagem do canal escolhido', function (string $canal, string $cam
 
 test('junta horas e minutos num total de minutos', function () {
     $this->post(route('automacoes.store'), dadosDaAutomacao(['horas' => 1, 'minutos' => 30]))
-        ->assertRedirect(route('automacoes.index'));
+        ->assertSessionHasNoErrors();
 
     expect(Automacao::firstOrFail()->minutos_disparo)->toBe(90);
 });
@@ -201,6 +201,23 @@ test('mostra o formulário de criação com eventos e mensagens', function () {
         ->assertSee('Summit 2026')
         ->assertSee('Mensagem WhatsApp')
         ->assertSee('Mensagem E-mail');
+});
+
+test('com um evento no filtro, o "Novo gatilho" abre o formulário com esse evento escolhido', function () {
+    $evento = Evento::factory()->create();
+
+    $this->get(route('automacoes.index', ['evento' => $evento->id]))
+        ->assertSee(route('automacoes.create', ['evento' => $evento->id]), false);
+
+    $this->get(route('automacoes.create', ['evento' => $evento->id]))
+        ->assertSee('value="'.$evento->id.'" selected', false);
+});
+
+test('sem evento no filtro, o "Novo gatilho" abre o formulário sem evento escolhido', function () {
+    Evento::factory()->create();
+
+    $this->get(route('automacoes.index'))
+        ->assertSee('href="'.route('automacoes.create').'"', false);
 });
 
 test('mostra o formulário de edição com os dados da automação', function () {

@@ -11,9 +11,10 @@
         </div>
     </div>
     <div class="actions ms-auto d-flex flex-wrap">
-        <a href="{{ route('inscritos.index') }}" class="btn btn-outline-secondary"><i class="bi bi-people"></i>Inscritos</a>
-        <a href="{{ route('automacoes.index') }}" class="btn btn-outline-secondary"><i class="bi bi-robot"></i>Automações</a>
-        <a href="{{ route('presenca.index') }}" class="btn btn-outline-secondary"><i class="bi bi-qr-code-scan"></i>Presença</a>
+        {{-- ?evento= abre cada tela já filtrada por este evento. --}}
+        <a href="{{ route('inscritos.index', ['evento' => $evento->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-people"></i>Inscritos</a>
+        <a href="{{ route('automacoes.index', ['evento' => $evento->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-robot"></i>Automações</a>
+        <a href="{{ route('presenca.index', ['evento' => $evento->id]) }}" class="btn btn-outline-secondary"><i class="bi bi-qr-code-scan"></i>Presença</a>
         <a href="{{ route('eventos.edit', $evento) }}" class="btn btn-primary"><i class="bi bi-pencil"></i>Editar evento</a>
     </div>
 </div>

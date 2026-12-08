@@ -52,15 +52,15 @@ test('busca eventos pelo nome', function () {
         ->assertDontSee('Workshop de Vendas');
 });
 
-test('depois de criar o evento, vai para as automações já filtradas por ele', function () {
+test('depois de criar o evento, vai para o cadastro do gatilho com o evento já escolhido', function () {
     $resposta = $this->post(route('eventos.store'), dadosDoEvento());
 
     $evento = Evento::where('titulo', 'Summit de Marketing Digital')->firstOrFail();
 
-    $resposta->assertRedirect(route('automacoes.index', ['evento' => $evento->id]))
+    $resposta->assertRedirect(route('automacoes.create', ['evento' => $evento->id]))
         ->assertSessionHas('sucesso', 'Evento criado.');
 
-    $this->get(route('automacoes.index', ['evento' => $evento->id]))
+    $this->get(route('automacoes.create', ['evento' => $evento->id]))
         ->assertSee('<option value="'.$evento->id.'" selected>Summit de Marketing Digital</option>', false);
 });
 
@@ -99,6 +99,22 @@ test('exibe os detalhes do evento', function () {
         ->assertSee('Meetup IA')
         ->assertSee('18/09/2026 (sexta-feira)')
         ->assertSee('R$ 600,00');
+});
+
+test('os botões dos detalhes abrem inscritos, automações e presença já filtrados pelo evento', function () {
+    $evento = Evento::factory()->create();
+
+    $this->get(route('eventos.show', $evento))
+        ->assertSee(route('inscritos.index', ['evento' => $evento->id]), false)
+        ->assertSee(route('automacoes.index', ['evento' => $evento->id]), false)
+        ->assertSee(route('presenca.index', ['evento' => $evento->id]), false);
+});
+
+test('o atalho de inscritos na lista de eventos abre já filtrado pelo evento', function () {
+    $evento = Evento::factory()->create();
+
+    $this->get(route('eventos.index'))
+        ->assertSee(route('inscritos.index', ['evento' => $evento->id]), false);
 });
 
 test('exibe a URL do webhook da Hotmart com o UUID do evento', function () {
